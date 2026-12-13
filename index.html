@@ -277,7 +277,7 @@ const uid = () => new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14) 
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 
 // ================= model data =================
-const BUILD = '20261213153343';   // stamped by publish.py so phones and browsers never mix cached files from different builds
+const BUILD = '20261213160321';   // stamped by publish.py so phones and browsers never mix cached files from different builds
 const DATA = await (await fetch('data.json?b=' + BUILD)).json();
 // real site: USGS 3DEP lidar terrain, USDA NAIP imagery, existing structures and trees (built by geo_build.py)
 const SITE = await fetch('site.json?b=' + BUILD).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -317,21 +317,22 @@ const M3 = (x, y, z) => new THREE.Vector3(x, z, -y);
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const loader = new THREE.TextureLoader(), ANISO = Math.min(MOBILE ? 4 : 16, renderer.capabilities.getMaxAnisotropy());
 // scanned CC0 texture sets in tex/: <key>_<col|nor|rgh>_<size>.jpg; phones get 1k, others 2k where available
-function maps(key, hi) { const sz = hi && !MOBILE ? 2048 : 1024, o = {};
+function maps(key, hi, colKey) { const sz = hi && !MOBILE ? 2048 : 1024, o = {};
   for (const [k, slot] of [['col', 'map'], ['nor', 'normalMap'], ['rgh', 'roughnessMap']]) {
-    const t = loader.load(`tex/${key}_${k}_${sz}.jpg?b=${BUILD}`, () => { needsRender = true; });
+    const t = loader.load(`tex/${k === 'col' && colKey || key}_${k}_${sz}.jpg?b=${BUILD}`, () => { needsRender = true; });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; if (k === 'col') t.colorSpace = THREE.SRGBColorSpace; o[slot] = t; }
   return o; }
 const std = (o) => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
 const V2 = (a) => new THREE.Vector2(a, a);
+const tex1 = (f, srgb) => { const t = loader.load(`tex/${f}?b=${BUILD}`, () => { needsRender = true; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 const MAT = {
-  stone: std({ ...maps('stone', true), normalScale: V2(1.5) }),                 // chopped cream limestone ashlar (3 m scan)
+  stone: std({ ...maps('stone', true, 'stoneeven'), normalScale: V2(1.5) }),                 // chopped cream limestone ashlar (3 m scan)
   roof: std({ ...maps('roof', true), normalScale: V2(1.3) }),                   // asphalt shingle
-  fascia: std({ color: 0xebe2cd, roughness: .55 }), copper: std({ color: 0xa8623c, roughness: .42, metalness: .7 }),
-  batten: std({ roughness: .6, map: (() => { const k = document.createElement('canvas'); k.width = k.height = 256; const x = k.getContext('2d'); x.fillStyle = '#ebe2cd'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#f3ebd8'; x.fillRect(108, 0, 40, 256); x.fillStyle = '#a89f8a'; x.fillRect(148, 0, 5, 256); x.fillStyle = '#cfc6b0'; x.fillRect(105, 0, 3, 256); const t = new THREE.CanvasTexture(k); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; t.colorSpace = THREE.SRGBColorSpace; return t; })() }),   // board and batten, 16 in
+  fascia: std({ color: 0xbfae95, roughness: .55 }), copper: std({ color: 0xcd805a, roughness: .38, metalness: .6 }),
+  batten: std({ roughness: .6, map: (() => { const k = document.createElement('canvas'); k.width = k.height = 256; const x = k.getContext('2d'); x.fillStyle = '#bfae95'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#c9b9a1'; x.fillRect(108, 0, 40, 256); x.fillStyle = '#8c7f6b'; x.fillRect(148, 0, 5, 256); x.fillStyle = '#ab9b84'; x.fillRect(105, 0, 3, 256); const t = new THREE.CanvasTexture(k); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; t.colorSpace = THREE.SRGBColorSpace; return t; })() }),   // board and batten, 16 in
   glass: new THREE.MeshPhysicalMaterial({ color: 0x24333d, roughness: .04, metalness: .05, clearcoat: 1, clearcoatRoughness: .02, envMapIntensity: 3.2, side: THREE.DoubleSide }),
   frame: std({ color: 0x1c1c1c, roughness: .4, metalness: .2 }), wood: std({ color: 0x4f2e1b, roughness: .42 }), metal: std({ color: 0x8c8c88, roughness: .32, metalness: .75 }),
-  garage: std({ color: 0xece6d6, roughness: .42, metalness: .15 }), cedar: std({ ...maps('cedar', false), normalScale: V2(.5) }),   /* stained cedar carriage doors */ concrete: std({ ...maps('conc', false), normalScale: V2(.6), color: 0xc4c2bc, roughnessMap: null, roughness: .93 }),   /* broom finish: matte */
+  garage: std({ color: 0xece6d6, roughness: .42, metalness: .15 }), cedar: std({ ...maps('cedar', false), normalScale: V2(.5) }),   /* stained cedar carriage doors */ beam: std({ map: tex1('cedarbeam_col_1024.jpg', true), roughnessMap: tex1('cedarbeam_rgh_1024.jpg') }), concrete: std({ ...maps('conc', false), normalScale: V2(.6), color: 0xc4c2bc, roughnessMap: null, roughness: .93 }),   /* broom finish: matte */
   interior: std({ color: 0xe2d6c0, roughness: .9 }), post: std({ color: 0x7a4e2c, roughness: .7 }),
   tg: std({ map: (() => { const t = loader.load(`tex/tg_col_1024.jpg?b=${BUILD}`, () => { needsRender = true; }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; t.colorSpace = THREE.SRGBColorSpace; return t; })(), roughness: .55 }) };   // 1x6 T&G soffit boards, door stain
 // interior finishes: canvas textures (no downloads) for the oak plank floor, porcelain tile, subway and hex shower tile
@@ -389,7 +390,7 @@ function pick(name, cat, color) { const n = name.toLowerCase();
   if (n.includes('batten')) return { m: MAT.batten, uv: 1.333 }; if (n === 'copper') return { m: MAT.copper };
   if (n.includes('tongue')) return { m: MAT.tg, uv: 3.67 };
   if (n.includes('stone')) return { m: MAT.stone, uv: 4.4 }; if (n.includes('shingle')) return { m: MAT.roof, uv: 6.6 }; if (cat === 'roof') return { m: MAT.fascia };
-  if (n.includes('soffit')) return { m: MAT.fascia }; if (n.includes('glass')) return { m: MAT.glass }; if (n.includes('cedar')) return { m: MAT.cedar, uv: 3.2 }; if (n.includes('clad')) return { m: MAT.frame }; if (n.includes('cherry') || n.includes('stained')) return { m: MAT.wood };
+  if (n.includes('soffit')) return { m: MAT.fascia }; if (n.includes('glass')) return { m: MAT.glass }; if (n.includes('cedar') && cat === 'decor') return { m: MAT.beam, uv: 6 }; if (n.includes('cedar')) return { m: MAT.cedar, uv: 3.2 }; if (n.includes('clad')) return { m: MAT.frame }; if (n.includes('cherry') || n.includes('stained')) return { m: MAT.wood };
   if (n.includes('aluminum')) return { m: MAT.metal }; if (n.includes('ivory') || (n === 'default' && cat === 'door')) return { m: MAT.garage }; if (n.includes('concrete')) return { m: MAT.concrete, uv: 6.56 };
   if (cat === 'column') return { m: n.includes('lumber') ? MAT.post : MAT.stone, uv: 4.4 }; if (cat === 'chimney') return { m: MAT.stone, uv: 4.4 }; return { m: MAT.interior }; }
 function planarUV(pos, tile) { const uv = new Float32Array(pos.length / 3 * 2), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), t = new THREE.Vector3();
